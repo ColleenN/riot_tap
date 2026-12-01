@@ -7,6 +7,24 @@ from singer_sdk.helpers import types
 class TFTRankedLadderMixin:
 
     routing_type = "platform"
+    max_players: int | None = None
+    _players_pulled = 0
+
+    def _player_cap_reached(self) -> bool:
+        return self.max_players is not None and self._players_pulled >= self.max_players
+
+    def get_records(self, context: types.Context | None) -> Iterable[dict]:
+        # Stops without an error, unlike ABORT_AT_RECORD_COUNT, which fails
+        # the whole sync on FULL_TABLE streams.
+        if self._player_cap_reached():
+            return
+        for record in super().get_records(context):
+            if "puuid" in record:
+                self._players_pulled += 1
+            yield record
+            if self._player_cap_reached():
+                self.logger.info("Reached the cap of %d players.", self.max_players)
+                return
 
     def get_url_params(
         self,

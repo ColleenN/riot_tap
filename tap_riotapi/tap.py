@@ -90,6 +90,8 @@ class TapRiotAPI(Tap):
         ),
         th.Property("following", th.ObjectType(), required=True),
         th.Property("start_date", th.DateType, required=False),
+        th.Property("apex_tier_max", th.IntegerType, required=False),
+        th.Property("norm_tier_max", th.IntegerType, required=False),
     ).to_dict()
 
     def discover_streams(self) -> list[RiotAPIStream]:
@@ -123,12 +125,12 @@ class TapRiotAPI(Tap):
         for stream_class in stream_types:
             stream_obj = stream_class(tap=self)
             if stream_class == streams.ApexTierRankedLadderStream:
-                stream_obj.ABORT_AT_RECORD_COUNT = self.config.get("apex_tier_max", None)
+                stream_obj.max_players = self.config.get("apex_tier_max")
             if stream_class == streams.NormalTierRankedLadderStream:
-                stream_obj.ABORT_AT_RECORD_COUNT = self.config.get("norm_tier_max", None)
+                stream_obj.max_players = self.config.get("norm_tier_max")
             stream_list.append(stream_obj)
 
-        return [stream(tap=self) for stream in stream_types]
+        return stream_list
 
 
 if __name__ == "__main__":
