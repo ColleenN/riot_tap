@@ -30,6 +30,7 @@ class TapRiotAPI(Tap):
 
     def prune_state(self) -> None:
         """Prune state to remove old entries."""
+        self.state["match_detail_set"].prune(self.initial_timestamp - LOOKBACK_GRACE)
         for item in self.state["player_match_history_state"].values():
             if "last_processed" in item and item["last_processed"] < self.initial_timestamp:
                 del item["last_processed"]
@@ -47,11 +48,10 @@ class TapRiotAPI(Tap):
             if "last_processed" in item:
                 item["last_processed"] = datetime.fromisoformat(item["last_processed"])
 
-        raw_match_detail = state.get("match_detail_set")
-        if raw_match_detail:
-            self.state["match_detail_set"] = set(json.loads(raw_match_detail))
-        else:
-            self.state["match_detail_set"] = set()
+        self.state["match_detail_set"] = SeenMatches.from_state(
+            state.get("match_detail_set"),
+            fallback_ms=int(datetime.now(timezone.utc).timestamp() * 1000),
+        )
 
     @classmethod
     def _parse_time_range_config(cls, start_config: str | None, end_config: str | None):

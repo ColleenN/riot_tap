@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from singer_sdk import typing as th  # JSON Schema typing helpers
@@ -145,4 +146,7 @@ class TFTMatchDetailMixin:
         context: types.Context | None = None,
     ):
         super()._increment_stream_state(latest_record, context=context)
-        self.tap_state.setdefault("match_detail_set", set()).add(context["matchId"])
+        created_ms = latest_record.get("info", {}).get("gameCreation")
+        if created_ms is None:
+            created_ms = datetime.now(timezone.utc).timestamp() * 1000
+        self.tap_state["match_detail_set"].add(context["matchId"], int(created_ms))
