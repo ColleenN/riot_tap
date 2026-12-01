@@ -2,7 +2,7 @@ import csv
 import gzip
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from singer_sdk.helpers.jsonpath import extract_jsonpath
 from singer_sdk.singerlib import Message
@@ -87,6 +87,9 @@ def flatten_config(config_dict: dict[str, dict[str, list]]) -> tuple:
     return players, apex_leagues, reg_leagues
 
 
+# How far before start_date a resumed player's match history query can begin.
+LOOKBACK_GRACE = timedelta(days=3)
+
 ROMAN_NUMERALS = {1: "I", 2: "II", 3: "III", 4: "IV"}
 NON_APEX_TIERS = {"diamond", "emerald", "platinum", "gold", "silver", "bronze", "iron"}
 APEX_TIERS = {"challenger", "grandmaster", "master"}
@@ -111,6 +114,51 @@ REGION_ROUTING_MAP = {
 }
 
 
+class SeenMatches:
+    """Match IDs already pulled, each with its game creation time in epoch ms.
+
+    Kept as one opaque value in state (see default_encoding) so a deep merge
+    of old and new state can't bring back pruned IDs.
+    """
+
+    def __init__(self, created_ms: dict[str, int] | None = None) -> None:
+        self._created_ms = dict(created_ms or {})
+
+    @classmethod
+    def from_state(cls, raw: t.Any, fallback_ms: int) -> "SeenMatches":
+        """Read the state value; IDs from before creation times were kept get fallback_ms."""
+        if not raw:
+            return cls()
+        if isinstance(raw, str):
+            raw = json.loads(raw)
+        if isinstance(raw, dict):
+            return cls({match_id: int(ms) for match_id, ms in raw.items()})
+        return cls({match_id: fallback_ms for match_id in raw})
+
+    def add(self, match_id: str, created_ms: int) -> None:
+        self._created_ms[match_id] = created_ms
+
+    def prune(self, cutoff: datetime) -> None:
+        cutoff_ms = int(cutoff.timestamp() * 1000)
+        self._created_ms = {
+            match_id: ms for match_id, ms in self._created_ms.items() if ms >= cutoff_ms
+        }
+
+    def __contains__(self, match_id: object) -> bool:
+        return match_id in self._created_ms
+
+    def __len__(self) -> int:
+        return len(self._created_ms)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, SeenMatches):
+            return NotImplemented
+        return self._created_ms == other._created_ms
+
+    def to_json(self) -> str:
+        return json.dumps(self._created_ms, separators=(",", ":"))
+
+
 def default_encoding(obj: t.Any) -> str:  # noqa: ANN401
     """Default JSON encoder.
 
@@ -122,6 +170,8 @@ def default_encoding(obj: t.Any) -> str:  # noqa: ANN401
     """
     if isinstance(obj, datetime):
         return obj.isoformat(sep="T")
+    if isinstance(obj, SeenMatches):
+        return obj.to_json()
     if isinstance(obj, set):
         return json.dumps(
             list(obj),

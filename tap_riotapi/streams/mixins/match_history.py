@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from math import floor
 from typing import Iterable, Any
 
@@ -11,6 +11,7 @@ from singer_sdk.pagination import BaseAPIPaginator, BaseOffsetPaginator
 from singer_sdk.streams.core import REPLICATION_INCREMENTAL
 
 from tap_riotapi.streams.mixins.rest_util import ResumablePaginationMixin
+from tap_riotapi.utils import LOOKBACK_GRACE
 
 
 class TFTMatchListMixin(ResumablePaginationMixin):
@@ -87,7 +88,7 @@ class TFTMatchListMixin(ResumablePaginationMixin):
                 tz=timezone.utc
             )
             gap_period = self._tap.initial_timestamp - last_used_end_param
-            if gap_period > timedelta(days=3):
+            if gap_period > LOOKBACK_GRACE:
                 return self._tap.initial_timestamp
             else:
                 return last_used_end_param
