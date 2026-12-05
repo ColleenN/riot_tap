@@ -38,6 +38,8 @@ class TapRiotAPI(Tap):
     def load_state(self, state: dict[str, t.Any]) -> None:
         super().load_state(state)
 
+        self._drop_stale_partitions()
+
         if not "rate_limits" in self.state:
             self.state["rate_limits"] = RateLimitState()
 
@@ -52,6 +54,16 @@ class TapRiotAPI(Tap):
             state.get("match_detail_set"),
             fallback_ms=int(datetime.now(timezone.utc).timestamp() * 1000),
         )
+
+    def _drop_stale_partitions(self) -> None:
+        """Drop per-player and per-match partitions left from earlier runs.
+
+        Progress carried between runs lives in player_match_history_state and
+        match_detail_set.
+        """
+        for stream_id, bookmark in self.state.get("bookmarks", {}).items():
+            if stream_id.endswith(PER_RUN_PARTITIONED_STREAM_SUFFIXES):
+                bookmark.pop("partitions", None)
 
     @classmethod
     def _parse_time_range_config(cls, start_config: str | None, end_config: str | None):

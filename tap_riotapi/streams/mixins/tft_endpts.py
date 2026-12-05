@@ -77,6 +77,10 @@ class TFTRankedLadderMixin:
 
 class TFTMatchDetailMixin:
 
+    # Seen matches are tracked in match_detail_set; a partition per match would
+    # pile up in state forever.
+    state_partitioning_keys: list[str] = []
+
     path = "/tft/match/v1/matches/{matchId}"
     # The response is one object; the SDK default "$[*]" yields its values on jsonpath-ng >= 1.11.
     records_jsonpath = "$"

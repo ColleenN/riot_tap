@@ -17,6 +17,8 @@ from tap_riotapi.utils import LOOKBACK_GRACE
 class TFTMatchListMixin(ResumablePaginationMixin):
 
     replication_key = "endTime"
+    # The full context carries lp and matches_played, which change between runs.
+    state_partitioning_keys = ["puuid"]
 
     path = "/tft/match/v1/matches/by-puuid/{puuid}/ids"
     schema = th.PropertiesList(

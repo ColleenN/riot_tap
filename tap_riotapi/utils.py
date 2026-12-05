@@ -90,6 +90,8 @@ def flatten_config(config_dict: dict[str, dict[str, list]]) -> tuple:
 # How far before start_date a resumed player's match history query can begin.
 LOOKBACK_GRACE = timedelta(days=3)
 
+PER_RUN_PARTITIONED_STREAM_SUFFIXES = ("_match_history", "_match_detail")
+
 ROMAN_NUMERALS = {1: "I", 2: "II", 3: "III", 4: "IV"}
 NON_APEX_TIERS = {"diamond", "emerald", "platinum", "gold", "silver", "bronze", "iron"}
 APEX_TIERS = {"challenger", "grandmaster", "master"}
