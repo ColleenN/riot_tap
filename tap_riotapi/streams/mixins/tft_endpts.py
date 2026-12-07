@@ -20,7 +20,8 @@ class TFTRankedLadderMixin:
         if self._player_cap_reached():
             return
         for record in super().get_records(context):
-            if "puuid" in record:
+            # Records here are raw, before post_process unwraps "data".
+            if "puuid" in (record.get("data") or {}):
                 self._players_pulled += 1
             yield record
             if self._player_cap_reached():
