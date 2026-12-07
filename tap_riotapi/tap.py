@@ -65,24 +65,27 @@ class TapRiotAPI(Tap):
             if stream_id.endswith(PER_RUN_PARTITIONED_STREAM_SUFFIXES):
                 bookmark.pop("partitions", None)
 
+    @staticmethod
+    def _parse_config_datetime(value: str | None) -> datetime | None:
+        """Parse an ISO date or datetime, reading naive values as UTC."""
+        if not value:
+            return None
+        parsed = datetime.fromisoformat(value)
+        if not parsed.tzinfo:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed
+
     @classmethod
     def _parse_time_range_config(cls, start_config: str | None, end_config: str | None):
+        now = datetime.now(timezone.utc)
 
-        if not start_config or datetime.fromisoformat(start_config) > datetime.now(timezone.utc):
-            init_datetime = datetime.now(timezone.utc).replace(
-                hour=0, minute=0, second=0, microsecond=0
-            )
-        else:
-            init_datetime = datetime.fromisoformat(start_config)
-            if not init_datetime.tzinfo:
-                init_datetime = init_datetime.replace(tzinfo=timezone.utc)
+        init_datetime = cls._parse_config_datetime(start_config)
+        if not init_datetime or init_datetime > now:
+            init_datetime = now.replace(hour=0, minute=0, second=0, microsecond=0)
 
-        if not end_config or datetime.fromisoformat(end_config) > datetime.now(timezone.utc):
-            end_datetime = datetime.now(timezone.utc)
-        else:
-            end_datetime = datetime.fromisoformat(end_config)
-            if not end_datetime.tzinfo:
-                end_datetime = end_datetime.replace(tzinfo=timezone.utc)
+        end_datetime = cls._parse_config_datetime(end_config)
+        if not end_datetime or end_datetime > now:
+            end_datetime = now
 
         if end_datetime < init_datetime:
             end_datetime = init_datetime + timedelta(hours=1)
