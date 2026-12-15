@@ -113,6 +113,7 @@ REGION_ROUTING_MAP = {
     "euw1": "europe",
     "tr1": "europe",
     "ru": "europe",
+    "esports": "esports",
 }
 
 

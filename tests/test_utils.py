@@ -143,3 +143,9 @@ def test_default_encoding():
     assert default_encoding(datetime(2026, 11, 1, 12, 30)) == "2026-11-01T12:30:00"
     assert json.loads(default_encoding({"a"})) == ["a"]
     assert default_encoding(42) == "42"
+
+
+def test_esports_routes_to_its_own_cluster():
+    from tap_riotapi.utils import REGION_ROUTING_MAP
+
+    assert REGION_ROUTING_MAP["esports"] == "esports"
