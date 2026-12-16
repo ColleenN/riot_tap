@@ -29,6 +29,9 @@ settings:
 - name: norm_tier_max
   label: Maximum number of sub-Master player records to pull
   kind: integer
+- name: total_tier_max
+  label: Maximum number of ranked player records to pull across all tiers, Master+ first
+  kind: integer
 
 settings_group_validation:
 - [auth_token]

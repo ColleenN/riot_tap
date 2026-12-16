@@ -5,27 +5,40 @@ from singer_sdk import typing as th  # JSON Schema typing helpers
 from singer_sdk.helpers import types
 
 
+class PlayerCap:
+    """Limit on players pulled. Streams holding the same cap count toward it together."""
+
+    def __init__(self, name: str, limit: int) -> None:
+        self.name = name
+        self.limit = limit
+        self.pulled = 0
+
+    @property
+    def reached(self) -> bool:
+        return self.pulled >= self.limit
+
+
 class TFTRankedLadderMixin:
 
     routing_type = "platform"
-    max_players: int | None = None
-    _players_pulled = 0
+    player_caps: tuple[PlayerCap, ...] = ()
 
-    def _player_cap_reached(self) -> bool:
-        return self.max_players is not None and self._players_pulled >= self.max_players
+    def _reached_cap(self) -> PlayerCap | None:
+        return next((cap for cap in self.player_caps if cap.reached), None)
 
     def get_records(self, context: types.Context | None) -> Iterable[dict]:
         # Stops without an error, unlike ABORT_AT_RECORD_COUNT, which fails
         # the whole sync on FULL_TABLE streams.
-        if self._player_cap_reached():
+        if self._reached_cap():
             return
         for record in super().get_records(context):
             # Records here are raw, before post_process unwraps "data".
             if "puuid" in (record.get("data") or {}):
-                self._players_pulled += 1
+                for cap in self.player_caps:
+                    cap.pulled += 1
             yield record
-            if self._player_cap_reached():
-                self.logger.info("Reached the cap of %d players.", self.max_players)
+            if cap := self._reached_cap():
+                self.logger.info("Reached %s (%d players).", cap.name, cap.limit)
                 return
 
     def get_url_params(
