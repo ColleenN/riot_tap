@@ -12,7 +12,10 @@ class TFTRankedLadderMixin:
     _players_pulled = 0
 
     def _player_cap_reached(self) -> bool:
-        return self.max_players is not None and self._players_pulled >= self.max_players
+        total_max = self.config.get("total_tier_max")
+        return (
+            self.max_players is not None and self._players_pulled >= self.max_players
+        ) or (total_max is not None and self._tap.players_pulled >= total_max)
 
     def get_records(self, context: types.Context | None) -> Iterable[dict]:
         # Stops without an error, unlike ABORT_AT_RECORD_COUNT, which fails
@@ -23,9 +26,14 @@ class TFTRankedLadderMixin:
             # Records here are raw, before post_process unwraps "data".
             if "puuid" in (record.get("data") or {}):
                 self._players_pulled += 1
+                self._tap.players_pulled += 1
             yield record
             if self._player_cap_reached():
-                self.logger.info("Reached the cap of %d players.", self.max_players)
+                self.logger.info(
+                    "Reached a player cap: %d from this ladder, %d in total.",
+                    self._players_pulled,
+                    self._tap.players_pulled,
+                )
                 return
 
     def get_url_params(

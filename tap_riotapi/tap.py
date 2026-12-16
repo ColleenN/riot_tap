@@ -18,6 +18,9 @@ class TapRiotAPI(Tap):
 
     message_writer_class = MessageWriter
 
+    # Ranked players pulled so far by all ladder streams, for total_tier_max.
+    players_pulled = 0
+
     def __init__(self, **kwargs) -> None:
 
         super().__init__(**kwargs)
@@ -107,6 +110,7 @@ class TapRiotAPI(Tap):
         th.Property("start_date", th.DateType, required=False),
         th.Property("apex_tier_max", th.IntegerType, required=False),
         th.Property("norm_tier_max", th.IntegerType, required=False),
+        th.Property("total_tier_max", th.IntegerType, required=False),
     ).to_dict()
 
     def discover_streams(self) -> list[RiotAPIStream]:
