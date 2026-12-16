@@ -18,10 +18,6 @@ def raw_entry(puuid):
     return {"data": {"puuid": puuid, "leaguePoints": 0, "wins": 1, "losses": 1}}
 
 
-def caps(tap, stream_name):
-    return {cap.name: cap.limit for cap in tap.streams[stream_name].player_caps}
-
-
 @pytest.fixture
 def fake_ladder(monkeypatch):
     """Each partition returns 4 players; records which partitions were requested."""
@@ -39,8 +35,8 @@ def fake_ladder(monkeypatch):
 def test_caps_are_applied_to_the_ladder_streams():
     tap = TapRiotAPI(config=CONFIG, validate_config=False)
 
-    assert caps(tap, "apex_ranked_ladder") == {"apex_tier_max": 3}
-    assert caps(tap, "normal_ranked_ladder") == {"norm_tier_max": 5}
+    assert tap.streams["apex_ranked_ladder"].max_players == 3
+    assert tap.streams["normal_ranked_ladder"].max_players == 5
 
 
 def test_cap_stops_within_a_partition(fake_ladder):

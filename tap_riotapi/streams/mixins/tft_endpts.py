@@ -5,40 +5,35 @@ from singer_sdk import typing as th  # JSON Schema typing helpers
 from singer_sdk.helpers import types
 
 
-class PlayerCap:
-    """Limit on players pulled. Streams holding the same cap count toward it together."""
-
-    def __init__(self, name: str, limit: int) -> None:
-        self.name = name
-        self.limit = limit
-        self.pulled = 0
-
-    @property
-    def reached(self) -> bool:
-        return self.pulled >= self.limit
-
-
 class TFTRankedLadderMixin:
 
     routing_type = "platform"
-    player_caps: tuple[PlayerCap, ...] = ()
+    max_players: int | None = None
+    _players_pulled = 0
 
-    def _reached_cap(self) -> PlayerCap | None:
-        return next((cap for cap in self.player_caps if cap.reached), None)
+    def _player_cap_reached(self) -> bool:
+        total_max = self.config.get("total_tier_max")
+        return (
+            self.max_players is not None and self._players_pulled >= self.max_players
+        ) or (total_max is not None and self._tap.players_pulled >= total_max)
 
     def get_records(self, context: types.Context | None) -> Iterable[dict]:
         # Stops without an error, unlike ABORT_AT_RECORD_COUNT, which fails
         # the whole sync on FULL_TABLE streams.
-        if self._reached_cap():
+        if self._player_cap_reached():
             return
         for record in super().get_records(context):
             # Records here are raw, before post_process unwraps "data".
             if "puuid" in (record.get("data") or {}):
-                for cap in self.player_caps:
-                    cap.pulled += 1
+                self._players_pulled += 1
+                self._tap.players_pulled += 1
             yield record
-            if cap := self._reached_cap():
-                self.logger.info("Reached %s (%d players).", cap.name, cap.limit)
+            if self._player_cap_reached():
+                self.logger.info(
+                    "Reached a player cap: %d from this ladder, %d in total.",
+                    self._players_pulled,
+                    self._tap.players_pulled,
+                )
                 return
 
     def get_url_params(

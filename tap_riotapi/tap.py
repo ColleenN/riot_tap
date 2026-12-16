@@ -10,7 +10,6 @@ from singer_sdk import typing as th  # JSON schema typing helpers
 from tap_riotapi import streams
 from tap_riotapi.client import RiotAPIStream
 from tap_riotapi.rate_limiting import RateLimitState
-from tap_riotapi.streams.mixins.tft_endpts import PlayerCap
 from tap_riotapi.utils import *
 
 
@@ -18,6 +17,9 @@ class TapRiotAPI(Tap):
     """RiotAPI tap class."""
 
     message_writer_class = MessageWriter
+
+    # Ranked players pulled so far by all ladder streams, for total_tier_max.
+    players_pulled = 0
 
     def __init__(self, **kwargs) -> None:
 
@@ -111,10 +113,6 @@ class TapRiotAPI(Tap):
         th.Property("total_tier_max", th.IntegerType, required=False),
     ).to_dict()
 
-    def _player_cap(self, setting: str) -> tuple[PlayerCap, ...]:
-        limit = self.config.get(setting)
-        return () if limit is None else (PlayerCap(setting, limit),)
-
     def discover_streams(self) -> list[RiotAPIStream]:
         """Return a list of discovered streams.
 
@@ -142,17 +140,13 @@ class TapRiotAPI(Tap):
         if not stream_types:
             raise ConfigValidationError("No streams configured!")
 
-        apex_cap = self._player_cap("apex_tier_max")
-        norm_cap = self._player_cap("norm_tier_max")
-        total_cap = self._player_cap("total_tier_max")
-
         stream_list = []
         for stream_class in stream_types:
             stream_obj = stream_class(tap=self)
             if stream_class == streams.ApexTierRankedLadderStream:
-                stream_obj.player_caps = apex_cap + total_cap
+                stream_obj.max_players = self.config.get("apex_tier_max")
             if stream_class == streams.NormalTierRankedLadderStream:
-                stream_obj.player_caps = norm_cap + total_cap
+                stream_obj.max_players = self.config.get("norm_tier_max")
             stream_list.append(stream_obj)
 
         return stream_list
